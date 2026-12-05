@@ -9,12 +9,18 @@ export interface PlayerSummary {
     avatarUrl: string | null;
 }
 
+export type GameInterruptionReason =
+    | 'SERVER_INTERRUPTED';
+
 export interface GameHistoryItem {
     gameId: string;
     opponent: PlayerSummary;
     playerColor: PieceColor;
     gameStatus: GameStatus;
-    outcome: GameOutcome;
+
+    outcome: GameOutcome | null;
+    interruptionReason?: GameInterruptionReason | null;
+
     timeControlPreset: MatchmakingPreset;
     plyCount: number;
     startedAt: string;

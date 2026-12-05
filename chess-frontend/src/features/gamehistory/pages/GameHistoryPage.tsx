@@ -34,6 +34,37 @@ const OUTCOME_STYLES: Record<GameOutcome, string> = {
     DRAW: 'border-slate-600 bg-slate-800 text-slate-300',
 };
 
+const INTERRUPTED_STYLE =
+    'border-amber-400/20 bg-amber-400/10 text-amber-300';
+
+const getOutcomeLabel = (game: GameHistoryItem): string => {
+    if (game.interruptionReason || game.outcome === null) {
+        return 'Interrupted';
+    }
+
+    return OUTCOME_LABELS[game.outcome];
+};
+
+const getOutcomeStyle = (game: GameHistoryItem): string => {
+    if (game.interruptionReason || game.outcome === null) {
+        return INTERRUPTED_STYLE;
+    }
+
+    return OUTCOME_STYLES[game.outcome];
+};
+
+const getInterruptionDescription = (
+    reason?: GameHistoryItem['interruptionReason'],
+): string | null => {
+    switch (reason) {
+        case 'SERVER_INTERRUPTED':
+            return 'The game was interrupted due to a server issue.';
+
+        default:
+            return null;
+    }
+};
+
 const getErrorMessage = (error: unknown): string => {
     if (error instanceof Error) {
         return error.message;
@@ -57,6 +88,13 @@ interface HistoryCardProps {
 }
 
 const HistoryCard: React.FC<HistoryCardProps> = ({game, user}) => {
+    const isInterrupted =
+        game.interruptionReason != null ||
+        game.outcome === null;
+
+    const interruptionDescription =
+        getInterruptionDescription(game.interruptionReason);
+
     return (
         <article className="
             rounded-2xl border border-slate-800
@@ -98,9 +136,9 @@ const HistoryCard: React.FC<HistoryCardProps> = ({game, user}) => {
                 <span className={`
                     shrink-0 rounded-lg border
                     px-3 py-1.5 text-xs font-bold
-                    ${OUTCOME_STYLES[game.outcome]}
+                     ${getOutcomeStyle(game)}
                 `}>
-                    {OUTCOME_LABELS[game.outcome]}
+                    {getOutcomeLabel(game)}
                 </span>
             </div>
 
@@ -126,8 +164,16 @@ const HistoryCard: React.FC<HistoryCardProps> = ({game, user}) => {
                     </p>
 
                     <p className="mt-1 text-sm font-medium text-slate-200">
-                        {GAME_STATUS_LABELS[game.gameStatus]}
+                        {isInterrupted
+                            ? 'Interrupted'
+                            : GAME_STATUS_LABELS[game.gameStatus]}
                     </p>
+
+                    {interruptionDescription && (
+                        <p className="mt-1 text-xs text-amber-300">
+                            {interruptionDescription}
+                        </p>
+                    )}
                 </div>
 
                 <div>
