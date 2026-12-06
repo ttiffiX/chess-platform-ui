@@ -15,9 +15,22 @@ export const OAuth2RedirectHandler: React.FC = () => {
 
     useEffect(() => {
         if (error) {
-            const errorMessage = error === 'banned'
-                ? 'Your account has been banned. Please contact support.'
-                : `Authentication failed: ${error}`;
+            const errorMessage = (() => {
+                switch (error) {
+                    case 'banned':
+                        return 'Your account has been banned. Please contact support.';
+
+                    case 'service_unavailable':
+                        return 'Sign-in is temporarily unavailable. Please try again later.';
+
+                    case 'invalid_oauth_user':
+                    case 'invalid_oauth_attributes':
+                        return 'Unable to complete Google sign-in. Please try again.';
+
+                    default:
+                        return `Authentication failed: ${error}`;
+                }
+            })();
 
             showError(errorMessage);
             navigate('/login', {replace: true});
