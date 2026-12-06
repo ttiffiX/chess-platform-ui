@@ -3,37 +3,44 @@
 Web interface of an online chess platform.
 
 ## Authentication
+
 - Google sign-in
-- Session refreshed automatically before it expires
+- Automatic session refresh
+- Sign-in error messages
 
 ## Home & Matchmaking
-- Choose a time control: Unlimited, Bullet, Blitz, Rapid, Classical
-- Find or cancel a search for an opponent
-- Shortcut back to a game in progress
+
+- Time control selection
+- Find / cancel opponent search
+- Return to game in progress
 
 ## Game Room
-- Interactive board showing only legal moves
-- Piece picker for promotion
-- Clocks for both sides
+
+- Interactive board with legal-move hints
+- Promotion picker
+- Clocks
 - Player cards with captured pieces and material advantage
-- Offer / accept / decline a draw, and resign
-- Move history with review of earlier positions
-- Automatic reconnection when the connection drops
+- Draw offer, resign
+- Move history review
+- Automatic reconnection
 
 ## Game History
-- Paginated list of finished games
-- Win / loss / draw and opponent for each game
-- Button to open the analysis
+
+- Paginated game list
+- Win / loss / draw / interrupted status
+- Open analysis
 
 ## Game Analysis
-- Review a finished game with clocks and player cards as during play
-- Try a different move from any position to create variations
-- Move tree with nested variations
-- First / previous / next / last navigation
+
+- Game replay with clocks and player cards
+- Variation tree
+- Move navigation
 
 ## General
-- Toast notifications for errors and events
-- Responsive layout for desktop and mobile
+
+- Toast notifications
+- Responsive layout
 
 ## Tech Stack
+
 React · TypeScript · Vite · Tailwind CSS · STOMP/SockJS · Axios
