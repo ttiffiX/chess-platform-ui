@@ -70,6 +70,40 @@ const getErrorMessage = (error: unknown): string => {
     return 'Unable to load this game. Please try again.';
 };
 
+const getApiErrorCode = (error: unknown): number | null => {
+    if (
+        typeof error !== 'object' ||
+        error === null
+    ) {
+        return null;
+    }
+
+    const record = error as Record<string, unknown>;
+
+    if (typeof record.errorCode === 'number') {
+        return record.errorCode;
+    }
+
+    const response = record.response;
+
+    if (
+        typeof response === 'object' &&
+        response !== null
+    ) {
+        const data = (response as Record<string, unknown>).data;
+
+        if (
+            typeof data === 'object' &&
+            data !== null &&
+            typeof (data as Record<string, unknown>).errorCode === 'number'
+        ) {
+            return (data as Record<string, unknown>).errorCode as number;
+        }
+    }
+
+    return null;
+};
+
 export const GamePage: React.FC = () => {
     const {gameId} = useParams<{ gameId: string }>();
 
@@ -272,8 +306,28 @@ export const GamePage: React.FC = () => {
                     handleRestGameState(latestState);
                 }
             })
-            .catch(() => {
-                // The shared Axios interceptor already reports HTTP errors.
+            .catch((err: unknown) => {
+                if (
+                    cancelled ||
+                    getApiErrorCode(err) !== 2001
+                ) {
+                    return;
+                }
+
+                // Backend đã restart hoặc room không còn tồn tại.
+                // Hiển thị trang Unable to open game thay vì tiếp tục
+                // giữ bàn cờ cũ trên màn hình.
+                setLoadState((currentState) => {
+                    if (currentState.gameId !== gameId) {
+                        return currentState;
+                    }
+
+                    return {
+                        gameId,
+                        game: null,
+                        error: getErrorMessage(err),
+                    };
+                });
             });
 
         return () => {
@@ -283,9 +337,10 @@ export const GamePage: React.FC = () => {
 
     // Show WebSocket errors through the shared toast system.
     useEffect(() => {
-        if (socketError) {
-            showError(socketError);
+        if (!socketError) {
+            return;
         }
+        showError(socketError.message);
     }, [socketError, showError]);
 
     // -------------------------------------------------------------------------

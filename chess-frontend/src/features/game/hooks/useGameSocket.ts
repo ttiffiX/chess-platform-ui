@@ -12,6 +12,10 @@ import type {
     PieceType,
 } from '../types/game';
 
+import type {
+    WebSocketApplicationError,
+} from '../../../utils/websocket';
+
 import {
     createGameSocket,
     sendGameAction,
@@ -25,9 +29,20 @@ interface UseGameSocketParams {
     onGameMessage: (message: GameSocketMessage) => void;
 }
 
+export type GameSocketError =
+    | {
+    type: 'connection';
+    message: string;
+}
+    | {
+    type: 'application';
+    errorCode: number | null;
+    message: string;
+};
+
 interface UseGameSocketResult {
     isConnected: boolean;
-    error: string | null;
+    error: GameSocketError | null;
 
     sendMove: (
         from: string,
@@ -45,7 +60,7 @@ interface UseGameSocketResult {
 interface GameSocketState {
     gameId: string | null;
     isConnected: boolean;
-    error: string | null;
+    error: GameSocketError | null;
 }
 
 export const useGameSocket = ({
@@ -63,31 +78,45 @@ export const useGameSocket = ({
     const clientRef = useRef<Client | null>(null);
     const onGameMessageRef = useRef(onGameMessage);
 
-    // Keep the latest message handler without accessing refs during render.
     useEffect(() => {
         onGameMessageRef.current = onGameMessage;
     }, [onGameMessage]);
 
-    const updateSocketError = useCallback((message: string) => {
-        setSocketState((current) => ({
-            gameId,
-            isConnected:
-                current.gameId === gameId
-                    ? current.isConnected
-                    : false,
-            error: message,
-        }));
+    const clearSocketError = useCallback(() => {
+        setSocketState((current) => {
+            if (current.gameId !== gameId) {
+                return current;
+            }
+
+            return {
+                ...current,
+                error: null,
+            };
+        });
     }, [gameId]);
 
-    const clearSocketError = useCallback(() => {
-        setSocketState((current) => ({
-            gameId,
-            isConnected:
-                current.gameId === gameId
-                    ? current.isConnected
-                    : false,
-            error: null,
-        }));
+    // Chỉ ghi nhận một lỗi kết nối cho đến khi reconnect thành công.
+    const setConnectionError = useCallback((message: string) => {
+        setSocketState((current) => {
+            if (
+                current.gameId === gameId &&
+                current.error?.type === 'connection'
+            ) {
+                return current;
+            }
+
+            return {
+                gameId,
+                isConnected:
+                    current.gameId === gameId
+                        ? current.isConnected
+                        : false,
+                error: {
+                    type: 'connection',
+                    message,
+                },
+            };
+        });
     }, [gameId]);
 
     useEffect(() => {
@@ -116,19 +145,49 @@ export const useGameSocket = ({
                     onGameMessageRef.current(message);
                 },
 
-                onError: (message) => {
+                onApplicationError: (
+                    error: WebSocketApplicationError,
+                ) => {
                     if (!active) return;
 
-                    updateSocketError(message);
+                    setSocketState((current) => ({
+                        gameId,
+                        isConnected:
+                            current.gameId === gameId
+                                ? current.isConnected
+                                : false,
+                        error: {
+                            type: 'application',
+                            errorCode: error.errorCode,
+                            message: error.message,
+                        },
+                    }));
                 },
 
                 onDisconnected: () => {
                     if (!active) return;
 
-                    setSocketState({
-                        gameId,
-                        isConnected: false,
-                        error: 'Connection interrupted. Reconnecting...',
+                    setSocketState((current) => {
+                        // Chỉ thông báo khi kết nối thực sự chuyển
+                        // từ connected sang disconnected.
+                        if (
+                            current.gameId !== gameId ||
+                            !current.isConnected
+                        ) {
+                            return current;
+                        }
+
+                        return {
+                            ...current,
+                            isConnected: false,
+                            error:
+                                current.error?.type === 'connection'
+                                    ? current.error
+                                    : {
+                                        type: 'connection',
+                                        message: 'Connection interrupted. Reconnecting...',
+                                    },
+                        };
                     });
                 },
             },
@@ -149,7 +208,6 @@ export const useGameSocket = ({
     }, [
         enabled,
         gameId,
-        updateSocketError,
     ]);
 
     const sendMove = useCallback((
@@ -159,8 +217,9 @@ export const useGameSocket = ({
     ): boolean => {
         const client = clientRef.current;
 
+        // Khi đang mất kết nối, không tạo thêm lỗi "Failed to send".
+        // Lỗi kết nối đã được thông báo ở onDisconnected.
         if (!client?.connected || !gameId) {
-            updateSocketError('Game connection is not ready.');
             return false;
         }
 
@@ -176,11 +235,11 @@ export const useGameSocket = ({
             );
 
             return true;
-        } catch (err) {
-            updateSocketError(
-                err instanceof Error
-                    ? err.message
-                    : 'Unable to send move.',
+        } catch (error) {
+            console.warn('Unable to publish game move:', error);
+
+            setConnectionError(
+                'Unable to send your move. Please try again.',
             );
 
             return false;
@@ -188,7 +247,7 @@ export const useGameSocket = ({
     }, [
         gameId,
         clearSocketError,
-        updateSocketError,
+        setConnectionError,
     ]);
 
     const sendAction = useCallback((
@@ -197,7 +256,6 @@ export const useGameSocket = ({
         const client = clientRef.current;
 
         if (!client?.connected || !gameId) {
-            updateSocketError('Game connection is not ready.');
             return false;
         }
 
@@ -207,11 +265,11 @@ export const useGameSocket = ({
             sendGameAction(client, gameId, action);
 
             return true;
-        } catch (err) {
-            updateSocketError(
-                err instanceof Error
-                    ? err.message
-                    : 'Unable to send game action.',
+        } catch (error) {
+            console.warn('Unable to publish game action:', error);
+
+            setConnectionError(
+                'Unable to send your action. Please try again.',
             );
 
             return false;
@@ -219,7 +277,7 @@ export const useGameSocket = ({
     }, [
         gameId,
         clearSocketError,
-        updateSocketError,
+        setConnectionError,
     ]);
 
     const offerDraw = useCallback(
@@ -247,7 +305,6 @@ export const useGameSocket = ({
         [sendAction],
     );
 
-    // Ignore the previous game's connection state.
     const isCurrentGame =
         enabled &&
         gameId !== null &&

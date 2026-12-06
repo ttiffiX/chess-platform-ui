@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useRef} from 'react';
 import {useNavigate, useSearchParams} from 'react-router-dom';
 
 import {useAuth} from '../hooks/useAuth';
@@ -13,8 +13,17 @@ export const OAuth2RedirectHandler: React.FC = () => {
 
     const error = searchParams.get('error');
 
+    // Tránh xử lý cùng một OAuth error nhiều lần trong StrictMode.
+    const errorHandledRef = useRef(false);
+
     useEffect(() => {
         if (error) {
+            if (errorHandledRef.current) {
+                return;
+            }
+
+            errorHandledRef.current = true;
+
             const errorMessage = (() => {
                 switch (error) {
                     case 'banned':
@@ -28,7 +37,7 @@ export const OAuth2RedirectHandler: React.FC = () => {
                         return 'Unable to complete Google sign-in. Please try again.';
 
                     default:
-                        return `Authentication failed: ${error}`;
+                        return 'Authentication failed. Please try again.';
                 }
             })();
 
@@ -37,7 +46,6 @@ export const OAuth2RedirectHandler: React.FC = () => {
             return;
         }
 
-        // Chờ AuthProvider hoàn thành refresh session.
         if (isLoading) {
             return;
         }

@@ -1,6 +1,11 @@
+export interface WebSocketApplicationError {
+    errorCode: number | null;
+    message: string;
+}
+
 export const parseWebSocketError = (
     body: string,
-): string | null => {
+): WebSocketApplicationError | null => {
     try {
         const data: unknown = JSON.parse(body);
 
@@ -21,7 +26,13 @@ export const parseWebSocketError = (
             return null;
         }
 
-        return response.message;
+        return {
+            errorCode:
+                typeof response.errorCode === 'number'
+                    ? response.errorCode
+                    : null,
+            message: response.message,
+        };
     } catch {
         return null;
     }

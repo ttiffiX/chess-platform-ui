@@ -7,7 +7,10 @@ import {
 } from '../../../api/client';
 
 import {WS_BASE_URL} from '../../../config/env';
-import {parseWebSocketError} from '../../../utils/websocket';
+import {
+    parseWebSocketError,
+    type WebSocketApplicationError,
+} from '../../../utils/websocket';
 
 import type {
     GameResult,
@@ -25,7 +28,9 @@ export type GameAction =
 interface GameSocketHandlers {
     onConnected: () => void;
     onGameMessage: (message: GameSocketMessage) => void;
-    onError: (message: string) => void;
+    onApplicationError: (
+        error: WebSocketApplicationError,
+    ) => void;
     onDisconnected: () => void;
 }
 
@@ -257,8 +262,8 @@ export const createGameSocket = ({
                 );
 
                 if (!gameMessage) {
-                    handlers.onError(
-                        'Invalid game update received from server.',
+                    console.warn(
+                        'Ignored invalid game update received from server.',
                     );
                     return;
                 }
@@ -268,26 +273,33 @@ export const createGameSocket = ({
 
             // Subscribe to user-specific WebSocket errors.
             client.subscribe('/user/queue/errors', (message) => {
-                const errorMessage = parseWebSocketError(message.body);
+                const applicationError = parseWebSocketError(message.body);
 
-                handlers.onError(
-                    errorMessage ??
-                    'An unexpected WebSocket error occurred.',
-                );
+                if (!applicationError) {
+                    console.warn(
+                        'Ignored invalid WebSocket error response.',
+                        message.body,
+                    );
+                    return;
+                }
+
+                handlers.onApplicationError(applicationError);
             });
 
             handlers.onConnected();
         },
 
         onStompError: (frame) => {
-            handlers.onError(
-                frame.headers.message || 'WebSocket server error.',
+            console.warn(
+                'Game STOMP error:',
+                frame.headers.message || frame.body,
             );
         },
 
-        onWebSocketError: () => {
-            handlers.onError(
-                'Unable to connect to the game server.',
+        onWebSocketError: (event) => {
+            console.warn(
+                'Game WebSocket transport error:',
+                event,
             );
         },
 
