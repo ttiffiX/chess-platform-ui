@@ -1,717 +1,274 @@
-import React from 'react';
+import React, {useEffect, useRef} from 'react';
+import {Link} from 'react-router-dom';
+
+import {ReviewControls} from '../../game/components/ReviewControls';
+import {getMoveSan} from '../../game/utils/notation';
 
 import type {
     AnalysisNode,
     AnalysisTree,
 } from '../types/tree';
 
-import type {
-    AnalysisMoveLine,
+import {
+    buildAnalysisMoveLine,
+    type AnalysisMoveLine,
 } from '../utils/analysisMoveLine';
-
-import {buildAnalysisMoveLine} from '../utils/analysisMoveLine';
-import {getMainLineLeafId} from '../utils/analysisTree';
+import {getAnalysisPath} from '../utils/analysisTree';
 
 interface AnalysisMoveHistoryPanelProps {
+    header: React.ReactNode;
     tree: AnalysisTree;
     selectedNodeId: string;
-    fullMoveNumber: number;
     isAnalyzing: boolean;
     onSelectNode: (nodeId: string) => void;
 }
 
-type MoveButtonVariant = 'main' | 'variation';
-
-type ReviewIconType = 'first' | 'previous' | 'next' | 'latest';
-
-interface AnalysisMoveButtonProps {
-    node: AnalysisNode;
-    variant: MoveButtonVariant;
-    isSelected: boolean;
-    isLatestMainLine: boolean;
-    isAnalyzing: boolean;
-    onSelectNode: (nodeId: string) => void;
-}
-
-interface VariationLinesProps {
-    lines: AnalysisMoveLine[];
+interface MoveProps {
+    tree: AnalysisTree;
     selectedNodeId: string;
     isAnalyzing: boolean;
     onSelectNode: (nodeId: string) => void;
 }
 
-interface VariationBranchProps extends VariationLinesProps {
-    nodeId: string;
-    topOffset: number;
-    onHeightChange: (
-        nodeId: string,
-        height: number,
-    ) => void;
-}
-
-interface VariationLineProps {
-    line: AnalysisMoveLine;
-    selectedNodeId: string;
-    isAnalyzing: boolean;
-    onSelectNode: (nodeId: string) => void;
-}
-
-interface MainLineMoveProps {
-    item: AnalysisMoveLine[number];
-    latestMainLineNodeId: string;
-    selectedNodeId: string;
-    isAnalyzing: boolean;
-    onSelectNode: (nodeId: string) => void;
-}
-
-interface ReviewIconProps {
-    type: ReviewIconType;
-}
-
-const formatMove = (move: string | null): string => {
-    if (!move) {
-        return '';
-    }
-
-    const from = move.slice(0, 2);
-    const to = move.slice(2, 4);
-
-    const promotion = move.length === 5
-        ? ` =${move[4].toUpperCase()}`
-        : '';
-
-    return `${from} → ${to}${promotion}`;
-};
-
-const getMoveNumber = (node: AnalysisNode): number => {
-    return Math.ceil(node.ply / 2);
-};
-
-const isBlackMove = (node: AnalysisNode): boolean => {
-    return node.ply % 2 === 0;
-};
-
-const getContinuationLeafId = (
+// Đường đi từ node đang chọn tới hết nhánh của nó.
+const getContinuation = (
     tree: AnalysisTree,
     startNodeId: string,
-): string => {
-    let currentNodeId = startNodeId;
+): AnalysisNode[] => {
+    const nodes: AnalysisNode[] = [];
+    const visited = new Set<string>([startNodeId]);
+    let next = tree.nodes[tree.nodes[startNodeId]?.childIds[0] ?? ''];
 
-    const visited = new Set<string>();
-
-    while (!visited.has(currentNodeId)) {
-        visited.add(currentNodeId);
-
-        const currentNode = tree.nodes[currentNodeId];
-        const nextNodeId = currentNode?.childIds[0];
-
-        if (
-            !nextNodeId ||
-            !tree.nodes[nextNodeId]
-        ) {
-            break;
-        }
-
-        currentNodeId = nextNodeId;
+    while (next && !visited.has(next.id)) {
+        visited.add(next.id);
+        nodes.push(next);
+        next = tree.nodes[next.childIds[0] ?? ''];
     }
 
-    return currentNodeId;
+    return nodes;
 };
 
-const ReviewIcon: React.FC<ReviewIconProps> = ({type}) => {
-    return (
-        <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            {type === 'first' && (
-                <>
-                    <path d="M5 5v14"/>
-                    <path d="m19 5-7 7 7 7"/>
-                </>
-            )}
+const MoveButton: React.FC<MoveProps & { node: AnalysisNode }> = ({
+                                                                      node,
+                                                                      tree,
+                                                                      selectedNodeId,
+                                                                      isAnalyzing,
+                                                                      onSelectNode,
+                                                                  }) => {
+    const parent = tree.nodes[node.parentId ?? ''];
+    const isSelected = node.id === selectedNodeId;
 
-            {type === 'previous' && (
-                <path d="m15 18-6-6 6-6"/>
-            )}
-
-            {type === 'next' && (
-                <path d="m9 18 6-6-6-6"/>
-            )}
-
-            {type === 'latest' && (
-                <>
-                    <path d="M19 5v14"/>
-                    <path d="m5 5 7 7-7 7"/>
-                </>
-            )}
-        </svg>
-    );
-};
-
-const AnalysisMoveButton: React.FC<AnalysisMoveButtonProps> = ({
-                                                                   node,
-                                                                   variant,
-                                                                   isSelected,
-                                                                   isLatestMainLine,
-                                                                   isAnalyzing,
-                                                                   onSelectNode,
-                                                               }) => {
-    const moveNumber = getMoveNumber(node);
-
-    const colorMarker = isBlackMove(node)
-        ? ' □'
-        : ' ■';
-
-    const selectedClass = isSelected
-        ? variant === 'main' && isLatestMainLine
-            ? 'bg-emerald-400/10'
-            : 'bg-amber-400/15 ring-1 ring-amber-400/30'
-        : variant === 'main'
-            ? 'bg-slate-950 hover:bg-slate-800'
-            : 'border border-sky-400/15 bg-slate-950/80 hover:bg-slate-800';
-
-    if (variant === 'main') {
-        return (
-            <button
-                type="button"
-                disabled={isAnalyzing}
-                onClick={() => onSelectNode(node.id)}
-                aria-pressed={isSelected}
-                className={`
-                    flex w-full min-w-0
-                    items-center justify-between
-                    gap-2 rounded-lg px-3 py-2
-                    text-left transition
-                    disabled:cursor-wait
-                    ${selectedClass}
-                `}
-            >
-                <span className="
-                    shrink-0 font-mono
-                    text-xs text-slate-500
-                ">
-                    {moveNumber}{colorMarker}
-                </span>
-
-                <span className="
-                    min-w-0 truncate text-right
-                    font-mono text-sm text-slate-200
-                ">
-                    {formatMove(node.move)}
-                </span>
-
-                {node.gameResult.status !== 'IN_PROGRESS' && (
-                    <span
-                        title={`Game ended: ${node.gameResult.status}`}
-                        className="
-                            shrink-0 rounded bg-amber-400/10
-                            px-1.5 py-0.5 text-[9px]
-                            font-bold text-amber-300
-                        "
-                    >
-                        END
-                    </span>
-                )}
-            </button>
-        );
+    if (!parent || !node.move) {
+        return null;
     }
 
     return (
         <button
             type="button"
             disabled={isAnalyzing}
+            aria-current={isSelected ? 'step' : undefined}
             onClick={() => onSelectNode(node.id)}
-            aria-pressed={isSelected}
             className={`
-                flex shrink-0 items-center
-                gap-1.5 rounded-md
-                border border-sky-400/15
-                px-2 py-1.5 text-left
-                transition
+                justify-self-start whitespace-nowrap rounded
+                px-2 py-1 text-sm font-semibold transition
                 disabled:cursor-wait
-                ${selectedClass}
+                ${isSelected
+                ? 'bg-slate-600 text-white'
+                : 'text-slate-300 hover:bg-slate-800'}
             `}
         >
-            <span className="
-                shrink-0 font-mono
-                text-[10px] text-slate-500
-            ">
-                {moveNumber}{colorMarker}
-            </span>
-
-            <span className="
-                whitespace-nowrap font-mono
-                text-xs text-slate-200
-            ">
-                {formatMove(node.move)}
-            </span>
-
-            {node.gameResult.status !== 'IN_PROGRESS' && (
-                <span className="
-                    shrink-0 text-[9px]
-                    font-bold text-amber-300
-                ">
-                    END
-                </span>
+            {getMoveSan(
+                parent.fen,
+                node.move,
+                node.inCheck,
+                node.gameResult.status === 'CHECKMATE',
             )}
         </button>
     );
 };
 
-/**
- * A collection of sibling variations.
- * These lines are stacked vertically.
- */
-const VariationLines: React.FC<VariationLinesProps> = ({
-                                                           lines,
-                                                           selectedNodeId,
-                                                           isAnalyzing,
-                                                           onSelectNode,
-                                                       }) => {
-    if (lines.length === 0) {
-        return null;
-    }
+/** Một nhánh phụ viết liền dòng; nhánh con thụt vào bên dưới. */
+const VariationLine: React.FC<MoveProps & { line: AnalysisMoveLine }> = ({
+                                                                             line,
+                                                                             ...props
+                                                                         }) => (
+    <div className="flex min-w-0 flex-wrap items-center">
+        {line.map(({node, variations}, index) => {
+            const isWhiteMove = node.ply % 2 === 1;
+            // Đánh lại số khi bắt đầu nhánh hoặc sau khi bị nhánh con ngắt dòng.
+            const showNumber = isWhiteMove ||
+                index === 0 ||
+                line[index - 1].variations.length > 0;
 
-    return (
-        <div className="
-            ml-3 flex w-full min-w-0 max-w-full
-            flex-col gap-1
-            border-l border-sky-400/40
-            py-1 pl-2
-        ">
-            {lines.map((line) => {
-                const firstNode = line[0]?.node;
+            return (
+                <React.Fragment key={node.id}>
+                    {showNumber && (
+                        <span className="ml-1 text-xs tabular-nums text-slate-500">
+                            {Math.ceil(node.ply / 2)}{isWhiteMove ? '.' : '...'}
+                        </span>
+                    )}
 
-                if (!firstNode) {
-                    return null;
-                }
+                    <MoveButton node={node} {...props}/>
 
-                return (
-                    <div
-                        key={firstNode.id}
-                        className="
-                            w-full min-w-0 max-w-full
-                            overflow-x-auto overflow-y-hidden
-                        "
-                    >
-                        <VariationLine
-                            line={line}
-                            selectedNodeId={selectedNodeId}
-                            isAnalyzing={isAnalyzing}
-                            onSelectNode={onSelectNode}
-                        />
-                    </div>
-                );
-            })}
-        </div>
-    );
-};
+                    {variations.length > 0 && (
+                        <VariationList lines={variations} {...props}/>
+                    )}
+                </React.Fragment>
+            );
+        })}
+    </div>
+);
 
-const VariationBranch: React.FC<VariationBranchProps> = ({
-                                                             nodeId,
-                                                             topOffset,
-                                                             lines,
-                                                             selectedNodeId,
-                                                             isAnalyzing,
-                                                             onSelectNode,
-                                                             onHeightChange,
-                                                         }) => {
-    const branchRef = React.useRef<HTMLDivElement>(null);
+const VariationList: React.FC<MoveProps & { lines: AnalysisMoveLine[] }> = ({
+                                                                                lines,
+                                                                                ...props
+                                                                            }) => (
+    <div className="ml-2 min-w-0 basis-full border-l-2 border-sky-400/40 pl-2">
+        {lines.map((line) => (
+            <VariationLine key={line[0].node.id} line={line} {...props}/>
+        ))}
+    </div>
+);
 
-    React.useLayoutEffect(() => {
-        const element = branchRef.current;
+export const AnalysisMoveHistoryPanel: React.FC<AnalysisMoveHistoryPanelProps> = ({
+                                                                                      header,
+                                                                                      tree,
+                                                                                      selectedNodeId,
+                                                                                      isAnalyzing,
+                                                                                      onSelectNode,
+                                                                                  }) => {
+    const listRef = useRef<HTMLDivElement>(null);
 
-        if (!element) {
+    // Giữ nước đang chọn trong tầm nhìn mà không cuộn cả trang.
+    useEffect(() => {
+        const list = listRef.current;
+        const selected = list?.querySelector<HTMLElement>('[aria-current]');
+
+        if (!list) {
             return;
         }
 
-        const updateHeight = () => {
-            const height = Math.max(
-                element.getBoundingClientRect().height,
-                element.scrollHeight,
-            );
-
-            onHeightChange(nodeId, height);
-        };
-
-        // Đo ngay lần đầu, không đợi ResizeObserver.
-        updateHeight();
-
-        const observer = new ResizeObserver(updateHeight);
-
-        observer.observe(element);
-
-        return () => {
-            observer.disconnect();
-        };
-    }, [nodeId, onHeightChange]);
-
-    return (
-        <div
-            ref={branchRef}
-            style={{
-                top: `calc(100% + ${topOffset}px)`,
-            }}
-            className="
-                absolute left-0 z-20
-                w-max pt-1
-            "
-        >
-            <VariationLines
-                lines={lines}
-                selectedNodeId={selectedNodeId}
-                isAnalyzing={isAnalyzing}
-                onSelectNode={onSelectNode}
-            />
-        </div>
-    );
-};
-
-/**
- * One horizontal variation line.
- *
- * Nested branches are absolutely positioned under their
- * corresponding move. They do not participate in the
- * horizontal flex layout of sibling moves.
- *
- * paddingBottom reserves vertical space for these branches
- * so that the following line does not overlap them.
- */
-const VariationLine: React.FC<VariationLineProps> = ({
-                                                         line,
-                                                         selectedNodeId,
-                                                         isAnalyzing,
-                                                         onSelectNode,
-                                                     }) => {
-    const [branchHeights, setBranchHeights] =
-        React.useState<Record<string, number>>({});
-
-    const handleBranchHeightChange = React.useCallback(
-        (nodeId: string, height: number) => {
-            setBranchHeights((current) => {
-                const previousHeight = current[nodeId] ?? 0;
-
-                // Tránh render lại khi kích thước không thay đổi.
-                if (Math.abs(previousHeight - height) < 0.5) {
-                    return current;
-                }
-
-                return {
-                    ...current,
-                    [nodeId]: height,
-                };
-            });
-        },
-        [],
-    );
-
-    // Lấy nhánh con cao nhất trong hàng hiện tại.
-    const branchOffsets: Record<string, number> = {};
-
-    let reservedHeight = 0;
-
-    const branchItems = line.filter(
-        (item) => item.variations.length > 0,
-    );
-
-    branchItems.forEach((item, index) => {
-        branchOffsets[item.node.id] = reservedHeight;
-
-        reservedHeight += branchHeights[item.node.id] ?? 0;
-
-        if (index < branchItems.length - 1) {
-            reservedHeight += 4;
+        if (!selected) {
+            list.scrollTo({top: 0});
+            return;
         }
-    });
 
-    return (
-        <div
-            className="
-                relative flex w-max min-w-full
-                items-start gap-1
-            "
-            style={{
-                paddingBottom: `${reservedHeight}px`,
-            }}
-        >
-            {line.map((item) => (
-                <div
-                    key={item.node.id}
-                    className="relative shrink-0"
-                >
-                    <AnalysisMoveButton
-                        node={item.node}
-                        variant="variation"
-                        isSelected={
-                            item.node.id === selectedNodeId
-                        }
-                        isLatestMainLine={false}
-                        isAnalyzing={isAnalyzing}
-                        onSelectNode={onSelectNode}
-                    />
+        const listBox = list.getBoundingClientRect();
+        const box = selected.getBoundingClientRect();
 
-                    {item.variations.length > 0 && (
-                        <VariationBranch
-                            nodeId={item.node.id}
-                            topOffset={branchOffsets[item.node.id] ?? 0}
-                            lines={item.variations}
-                            selectedNodeId={selectedNodeId}
-                            isAnalyzing={isAnalyzing}
-                            onSelectNode={onSelectNode}
-                            onHeightChange={handleBranchHeightChange}
-                        />
-                    )}
-                </div>
-            ))}
-        </div>
-    );
-};
+        list.scrollBy({
+            top: Math.min(0, box.top - listBox.top) +
+                Math.max(0, box.bottom - listBox.bottom),
+        });
+    }, [selectedNodeId]);
 
-const MainLineMove: React.FC<MainLineMoveProps> = ({
-                                                       item,
-                                                       latestMainLineNodeId,
-                                                       selectedNodeId,
-                                                       isAnalyzing,
-                                                       onSelectNode,
-                                                   }) => {
-    return (
-        <div className="space-y-1">
-            <AnalysisMoveButton
-                node={item.node}
-                variant="main"
-                isSelected={item.node.id === selectedNodeId}
-                isLatestMainLine={
-                    item.node.id === latestMainLineNodeId
-                }
-                isAnalyzing={isAnalyzing}
-                onSelectNode={onSelectNode}
-            />
-
-            <VariationLines
-                lines={item.variations}
-                selectedNodeId={selectedNodeId}
-                isAnalyzing={isAnalyzing}
-                onSelectNode={onSelectNode}
-            />
-        </div>
-    );
-};
-
-export const AnalysisMoveHistoryPanel: React.FC<
-    AnalysisMoveHistoryPanelProps
-> = ({
-         tree,
-         selectedNodeId,
-         fullMoveNumber,
-         isAnalyzing,
-         onSelectNode,
-     }) => {
-    const root = tree.nodes[tree.rootNodeId];
-
-    if (!root) {
-        return null;
-    }
-
-    const selectedNode =
-        tree.nodes[selectedNodeId] ?? root;
-
-    const mainLineChildId = root.childIds.find(
-        (childId) =>
-            tree.nodes[childId]?.source === 'MAIN_LINE',
-    ) ?? root.childIds[0];
-
-    const mainLine = mainLineChildId
-        ? buildAnalysisMoveLine(
-            tree,
-            mainLineChildId,
-            true,
-        )
+    const firstChildId = tree.nodes[tree.rootNodeId]?.childIds[0];
+    const fullLine = firstChildId
+        ? buildAnalysisMoveLine(tree, firstChildId, true)
         : [];
 
-    const latestMainLineNodeId = getMainLineLeafId(tree);
-
-    // Review navigation follows the currently selected line.
-    const previousNodeId = selectedNode.parentId;
-    const nextNodeId = selectedNode.childIds[0];
-
-    const continuationLeafId = getContinuationLeafId(
-        tree,
-        selectedNode.id,
+    // Nước đi thêm sau khi ván kết thúc được hiển thị như nhánh phụ.
+    const extensionStart = fullLine.findIndex(
+        (item) => item.node.source === 'VARIATION',
     );
+    const mainLine = extensionStart === -1
+        ? fullLine
+        : fullLine.slice(0, extensionStart);
+    const extension = extensionStart === -1
+        ? []
+        : fullLine.slice(extensionStart);
+    const extensionLines = extension.length > 0
+        ? [
+            [{...extension[0], variations: []}, ...extension.slice(1)],
+            ...extension[0].variations,
+        ]
+        : [];
 
-    const reviewControls: {
-        type: ReviewIconType;
-        label: string;
-        disabled: boolean;
-        onClick: () => void;
-    }[] = [
-        {
-            type: 'first',
-            label: 'First move',
-            disabled: selectedNode.id === root.id,
-            onClick: () => onSelectNode(root.id),
-        },
-        {
-            type: 'previous',
-            label: 'Previous move',
-            disabled: previousNodeId === null,
-            onClick: () => {
-                if (previousNodeId) {
-                    onSelectNode(previousNodeId);
-                }
-            },
-        },
-        {
-            type: 'next',
-            label: 'Next move',
-            disabled: !nextNodeId || !tree.nodes[nextNodeId],
-            onClick: () => {
-                if (nextNodeId && tree.nodes[nextNodeId]) {
-                    onSelectNode(nextNodeId);
-                }
-            },
-        },
-        {
-            type: 'latest',
-            label: 'Latest move',
-            disabled: continuationLeafId === selectedNode.id,
-            onClick: () => onSelectNode(continuationLeafId),
-        },
-    ];
+    // Mỗi hàng gồm nước của Trắng và (nếu có) của Đen.
+    const rows: AnalysisMoveLine[] = [];
+
+    for (let index = 0; index < mainLine.length; index += 2) {
+        rows.push(mainLine.slice(index, index + 2));
+    }
+
+    // Nút điều hướng đi theo nhánh đang chọn.
+    const path = getAnalysisPath(tree, selectedNodeId);
+    const reviewLine = [...path, ...getContinuation(tree, selectedNodeId)];
+
+    const moveProps = {tree, selectedNodeId, isAnalyzing, onSelectNode};
 
     return (
-        <aside className="
-            flex h-full min-w-0 flex-col
-            overflow-hidden rounded-2xl
-            border border-slate-800
-            bg-slate-900 p-3 sm:p-4
-        ">
-            {/* Header */}
-            <div className="
-                flex shrink-0 min-w-0
-                items-center justify-between gap-2
-            ">
-                <div className="min-w-0">
-                    <h2 className="truncate font-semibold">
-                        Move history
-                    </h2>
+        <aside className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl bg-slate-900">
+            {header}
 
-                    <p className="mt-0.5 text-[10px] text-slate-500">
-                        Main line and variations
-                    </p>
-                </div>
-
-                <span className="
-                    shrink-0 rounded-lg bg-slate-800
-                    px-3 py-1 text-xs font-medium text-slate-300
-                ">
-                    Move {fullMoveNumber}
-                </span>
-            </div>
-
-            {/* Move list */}
-            <div className="
-                  mt-3 min-h-[120px] min-w-0 flex-1
-                  space-y-1 overflow-x-hidden overflow-y-auto pr-1
-                  max-h-[320px] min-[951px]:max-h-none
-                ">
-                {/* Starting position */}
-                <button
-                    type="button"
-                    disabled={isAnalyzing}
-                    onClick={() => onSelectNode(tree.rootNodeId)}
-                    aria-pressed={selectedNodeId === tree.rootNodeId}
-                    className={`
-                        flex w-full min-w-0
-                        items-center justify-between
-                        gap-2 rounded-lg px-3 py-2
-                        text-left transition
-                        disabled:cursor-wait
-                        ${
-                        selectedNodeId === tree.rootNodeId
-                            ? 'bg-amber-400/15 ring-1 ring-amber-400/30'
-                            : 'bg-slate-950 hover:bg-slate-800'
-                    }
-                    `}
-                >
-                    <span className="
-                        shrink-0 font-mono
-                        text-xs text-slate-500
-                    ">
-                        Start
-                    </span>
-
-                    <span className="
-                        min-w-0 truncate text-right
-                        text-sm text-slate-300
-                    ">
-                        Starting position
-                    </span>
-                </button>
-
-                {mainLine.length === 0 && (
-                    <p className="py-4 text-sm text-slate-500">
-                        No moves have been made yet.
+            <div
+                ref={listRef}
+                className="
+                    max-h-[320px] min-h-0 flex-1 overflow-y-auto px-2 py-2
+                    min-[900px]:max-h-none
+                "
+            >
+                {fullLine.length === 0 && (
+                    <p className="p-3 text-center text-sm text-slate-500">
+                        No moves yet.
                     </p>
                 )}
 
-                {mainLine.map((item) => (
-                    <MainLineMove
-                        key={item.node.id}
-                        item={item}
-                        latestMainLineNodeId={latestMainLineNodeId}
-                        selectedNodeId={selectedNodeId}
-                        isAnalyzing={isAnalyzing}
-                        onSelectNode={onSelectNode}
-                    />
-                ))}
+                <ol>
+                    {rows.map((row, rowIndex) => {
+                        const variations = row.flatMap((item) => item.variations);
+
+                        return (
+                            <li
+                                key={row[0].node.id}
+                                className="
+                                    grid grid-cols-[2.5rem_1fr_1fr] items-center
+                                    gap-x-1 rounded px-1 py-0.5 even:bg-slate-800/40
+                                "
+                            >
+                                <span className="text-xs tabular-nums text-slate-500">
+                                    {rowIndex + 1}.
+                                </span>
+
+                                {row.map(({node}) => (
+                                    <MoveButton key={node.id} node={node} {...moveProps}/>
+                                ))}
+
+                                {variations.length > 0 && (
+                                    <div className="col-span-3 min-w-0 pb-1">
+                                        <VariationList lines={variations} {...moveProps}/>
+                                    </div>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ol>
+
+                {extensionLines.length > 0 && (
+                    <div className="mt-1">
+                        <VariationList lines={extensionLines} {...moveProps}/>
+                    </div>
+                )}
             </div>
 
-            {/* Review action bar */}
-            <section className="
-                mt-3 shrink-0
-                border-t border-slate-700/70 pt-3
-            ">
-                <p className="
-                    mb-2 text-[10px] font-semibold
-                    uppercase tracking-wider text-slate-500
-                ">
-                    Review game
-                </p>
+            <div className="shrink-0 space-y-2 border-t border-slate-800 p-2">
+                <ReviewControls
+                    currentMoveIndex={path.length - 1}
+                    latestMoveIndex={reviewLine.length - 1}
+                    disabled={isAnalyzing}
+                    onReviewIndex={(index) => onSelectNode(reviewLine[index].id)}
+                />
 
-                <div className="grid grid-cols-4 gap-2">
-                    {reviewControls.map((control) => (
-                        <button
-                            key={control.type}
-                            type="button"
-                            title={control.label}
-                            aria-label={control.label}
-                            disabled={
-                                isAnalyzing ||
-                                control.disabled
-                            }
-                            onClick={control.onClick}
-                            className="
-                                flex h-10 items-center justify-center
-                                rounded-lg border border-slate-700
-                                bg-slate-950 text-slate-300
-                                transition hover:bg-slate-800
-                                disabled:cursor-not-allowed
-                                disabled:opacity-35
-                            "
-                        >
-                            <ReviewIcon type={control.type}/>
-                        </button>
-                    ))}
-                </div>
-            </section>
+                <Link
+                    to="/history"
+                    className="
+                        block rounded-lg bg-emerald-500 py-2.5 text-center
+                        text-sm font-bold text-slate-950 hover:bg-emerald-400
+                    "
+                >
+                    Back to game history
+                </Link>
+            </div>
         </aside>
     );
 };

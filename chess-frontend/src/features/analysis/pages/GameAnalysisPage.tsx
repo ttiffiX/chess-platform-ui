@@ -96,6 +96,21 @@ const getOpponentColor = (
         : 'WHITE';
 };
 
+const getResultHeadline = (
+    result: GameResult,
+    playerColor: PieceColor,
+): { text: string; className: string } => {
+    if (result.winner === playerColor) {
+        return {text: 'You won', className: 'text-emerald-300'};
+    }
+
+    if (result.winner) {
+        return {text: 'You lost', className: 'text-rose-300'};
+    }
+
+    return {text: 'Draw', className: 'text-amber-300'};
+};
+
 const formatGameResult = (
     result: GameResult,
 ): string => {
@@ -279,6 +294,8 @@ export const GameAnalysisPage: React.FC = () => {
     const isPositionFinished =
         selectedNode.gameResult.status !== 'IN_PROGRESS';
 
+    const headline = getResultHeadline(replay.gameResult, playerColor);
+
     // ---------------------------------------------------------------------
     // Render
     // ---------------------------------------------------------------------
@@ -333,35 +350,37 @@ export const GameAnalysisPage: React.FC = () => {
                     />
                 }
                 panel={
-                    <div className="flex h-full flex-col gap-2">
-                        <div className="shrink-0 text-xs text-slate-500">
-                            <Link
-                                to="/history"
-                                className="font-medium text-slate-400 transition hover:text-emerald-300"
-                            >
-                                ← Back to game history
-                            </Link>
+                    <AnalysisMoveHistoryPanel
+                        header={
+                            <header className="shrink-0 border-b border-slate-800 px-3 py-3 text-center">
+                                <h2 className={`text-xl font-bold ${headline.className}`}>
+                                    {headline.text}
+                                </h2>
 
-                            <p className="mt-1">
-                                {formatTimeControl(
-                                    replay.baseSeconds,
-                                    replay.incrementSeconds,
+                                <p className="mt-0.5 text-sm font-medium text-slate-200">
+                                    {formatGameResult(replay.gameResult)}
+                                </p>
+
+                                <p className="mt-0.5 text-xs text-slate-400">
+                                    {formatTimeControl(
+                                        replay.baseSeconds,
+                                        replay.incrementSeconds,
+                                    )}
+                                    {' · '}{replay.plyCount} plies
+                                </p>
+
+                                {selectedNode.source === 'VARIATION' && isPositionFinished && (
+                                    <p className="mt-1 text-xs font-semibold text-sky-300">
+                                        Variation: {formatGameResult(selectedNode.gameResult)}
+                                    </p>
                                 )}
-                                {' · '}{replay.plyCount} plies
-                                {' · '}{formatGameResult(replay.gameResult)}
-                            </p>
-                        </div>
-
-                        <div className="min-h-0 flex-1">
-                            <AnalysisMoveHistoryPanel
-                                tree={tree}
-                                selectedNodeId={workspace.selectedNodeId}
-                                fullMoveNumber={boardState.fullMoveNumber}
-                                isAnalyzing={isAnalyzing}
-                                onSelectNode={selectNode}
-                            />
-                        </div>
-                    </div>
+                            </header>
+                        }
+                        tree={tree}
+                        selectedNodeId={workspace.selectedNodeId}
+                        isAnalyzing={isAnalyzing}
+                        onSelectNode={selectNode}
+                    />
                 }
             />
         </div>

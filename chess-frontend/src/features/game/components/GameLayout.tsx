@@ -70,8 +70,9 @@ export const GameLayout: React.FC<GameLayoutProps> = ({
                                 aria-pressed={isTheater}
                                 className="
                                     hidden shrink-0 self-end rounded-lg
-                                    px-2 py-1 text-xs font-medium text-slate-400
-                                    hover:bg-slate-800 hover:text-white
+                                    border border-slate-600 bg-slate-800
+                                    px-3 py-1.5 text-xs font-semibold text-slate-100
+                                    transition hover:border-slate-500 hover:bg-slate-700
                                     min-[900px]:block
                                 "
                             >

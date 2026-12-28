@@ -123,6 +123,18 @@ const toSan = (previousFen: string, uci: string): string => {
     ].join('');
 };
 
+/** Ký hiệu của một nước đi, kèm hậu tố chiếu (+) hoặc chiếu hết (#). */
+export const getMoveSan = (
+    previousFen: string,
+    uci: string,
+    inCheck: boolean,
+    isMate: boolean,
+): string => {
+    const suffix = isMate ? '#' : inCheck ? '+' : '';
+
+    return `${toSan(previousFen, uci)}${suffix}`;
+};
+
 /** Chuyển lịch sử UCI từ Backend thành ký hiệu đại số (e4, Nf3, O-O...). */
 export const getMoveNotations = (
     records: GameHistoryRecordDto[],
@@ -136,11 +148,14 @@ export const getMoveNotations = (
         const isMate =
             status === 'CHECKMATE' && index === records.length - 1;
 
-        const suffix = isMate ? '#' : record.inCheck ? '+' : '';
-
         return [{
             moveIndex: index,
-            san: `${toSan(records[index - 1].fen, record.move)}${suffix}`,
+            san: getMoveSan(
+                records[index - 1].fen,
+                record.move,
+                record.inCheck,
+                isMate,
+            ),
         }];
     });
 };

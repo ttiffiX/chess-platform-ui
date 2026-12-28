@@ -11,12 +11,14 @@ interface ReviewControlsProps {
     currentMoveIndex: number;
     latestMoveIndex: number;
     onReviewIndex: (index: number) => void;
+    disabled?: boolean;
 }
 
 export const ReviewControls: React.FC<ReviewControlsProps> = ({
                                                                   currentMoveIndex,
                                                                   latestMoveIndex,
                                                                   onReviewIndex,
+                                                                  disabled = false,
                                                               }) => {
     const atStart = currentMoveIndex <= 0;
     const atEnd = currentMoveIndex >= latestMoveIndex;
@@ -36,7 +38,7 @@ export const ReviewControls: React.FC<ReviewControlsProps> = ({
                     type="button"
                     title={control.label}
                     aria-label={control.label}
-                    disabled={control.disabled}
+                    disabled={disabled || control.disabled}
                     onClick={() => onReviewIndex(control.target)}
                     className="
                         flex h-11 items-center justify-center rounded-lg
