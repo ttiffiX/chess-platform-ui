@@ -133,9 +133,8 @@ export const GamePage: React.FC = () => {
 
     return (
         <div className="min-h-dvh bg-slate-950 text-white">
-            <AppHeader user={user} onLogout={logout}/>
-
             <GameLayout
+                header={<AppHeader user={user} onLogout={logout}/>}
                 topPlayer={renderPlayer(topColor)}
                 bottomPlayer={renderPlayer(bottomColor)}
                 board={
