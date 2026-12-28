@@ -119,7 +119,7 @@ export const createMatchmakingSocket = ({
                 const errorMessage = parseWebSocketError(message.body);
 
                 handlers.onError(
-                    errorMessage ??
+                    errorMessage?.message ??
                     'An unexpected WebSocket error occurred.',
                 );
             });
