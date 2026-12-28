@@ -6,6 +6,8 @@ import React, {
 
 import {formatTime} from '../utils/formatTime';
 
+const LOW_TIME_MS = 20_000;
+
 interface GameClockProps {
     label: string;
     remainingMs: number | null;
@@ -13,7 +15,6 @@ interface GameClockProps {
     serverTimeEpochMs: number | null;
     isActive: boolean;
     onTimeExpired?: () => boolean;
-    className?: string;
 }
 
 interface ClockReading {
@@ -28,7 +29,6 @@ export const GameClock: React.FC<GameClockProps> = ({
                                                         serverTimeEpochMs,
                                                         isActive,
                                                         onTimeExpired,
-                                                        className = '',
                                                     }) => {
     const [clockReading, setClockReading] =
         useState<ClockReading | null>(null);
@@ -171,45 +171,30 @@ export const GameClock: React.FC<GameClockProps> = ({
         ? '—:—'
         : formatTime(currentRemainingMs);
 
+    const isLowTime =
+        isActive &&
+        currentRemainingMs !== null &&
+        currentRemainingMs <= LOW_TIME_MS;
+
+    const tone = isLowTime
+        ? 'bg-red-600 text-white'
+        : isActive
+            ? 'bg-slate-100 text-slate-900'
+            : 'bg-slate-800 text-slate-400';
+
     return (
         <div
             aria-label={`${label} clock: ${time}`}
             role="timer"
             aria-live="off"
             className={`
-                flex h-10 w-[84px] shrink-0
-                items-center justify-center
-                rounded-md bg-slate-900
-                transition-colors
-
-                min-[951px]:h-[52px]
-                min-[951px]:w-[116px]
-                min-[951px]:rounded-lg
-
-                ${
-                isActive
-                    ? 'bg-emerald-400/15'
-                    : 'bg-slate-900'
-            }
-
-                ${className}
+                flex h-11 w-28 shrink-0 items-center justify-end
+                rounded-md px-3 transition-colors
+                font-mono text-2xl font-bold tabular-nums
+                ${tone}
             `}
         >
-            <span className={`
-                whitespace-nowrap
-                font-mono text-sm font-bold
-                tabular-nums tracking-tight
-
-                ${
-                isActive
-                    ? 'text-emerald-300'
-                    : 'text-white'
-            }
-
-                min-[951px]:text-xl
-            `}>
-                {time}
-            </span>
+            {time}
         </div>
     );
 };
