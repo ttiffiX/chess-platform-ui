@@ -9,6 +9,7 @@ import {
 import {WS_BASE_URL} from '../../../config/env';
 import {
     parseWebSocketError,
+    STOMP_HEARTBEAT,
     type WebSocketApplicationError,
 } from '../../../utils/websocket';
 
@@ -250,8 +251,7 @@ export const createGameSocket = ({
 
         reconnectDelay: 3000,
 
-        heartbeatIncoming: 10_000,
-        heartbeatOutgoing: 10_000,
+        ...STOMP_HEARTBEAT,
 
         onConnect: () => {
             // Subscribe to game updates and events.

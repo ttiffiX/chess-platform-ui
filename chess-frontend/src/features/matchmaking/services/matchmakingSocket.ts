@@ -2,7 +2,7 @@ import {Client, type IMessage} from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 
 import {WS_BASE_URL} from '../../../config/env';
-import {parseWebSocketError} from '../../../utils/websocket';
+import {parseWebSocketError, STOMP_HEARTBEAT} from '../../../utils/websocket';
 
 import type {
     MatchFoundResponse,
@@ -91,8 +91,7 @@ export const createMatchmakingSocket = ({
 
         reconnectDelay: 0,
 
-        heartbeatIncoming: 10_000,
-        heartbeatOutgoing: 10_000,
+        ...STOMP_HEARTBEAT,
 
         onConnect: () => {
             client.subscribe('/user/queue/match-status', (message) => {
