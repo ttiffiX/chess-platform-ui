@@ -16,6 +16,11 @@ interface BoardSquareProps {
     showFileLabel: boolean;
     showRankLabel: boolean;
     disabled: boolean;
+    isDraggable: boolean;
+    /** Quân ở ô này đang được kéo đi. */
+    isDragSource: boolean;
+    /** Con trỏ đang kéo quân nằm trên ô này. */
+    isDragOver: boolean;
     onClick: (square: string) => void;
 }
 
@@ -31,6 +36,9 @@ export const BoardSquare: React.FC<BoardSquareProps> = ({
                                                             showFileLabel,
                                                             showRankLabel,
                                                             disabled,
+                                                            isDraggable,
+                                                            isDragSource,
+                                                            isDragOver,
                                                             onClick,
                                                         }) => {
     const labelClass = `
@@ -52,6 +60,7 @@ export const BoardSquare: React.FC<BoardSquareProps> = ({
                 relative flex min-h-0 min-w-0 items-center justify-center
                 disabled:cursor-default
                 ${isLight ? 'bg-[#EEEED2]' : 'bg-[#769656]'}
+                ${isDraggable ? 'cursor-grab touch-none active:cursor-grabbing' : ''}
                 ${auraClass}
             `}
         >
@@ -67,7 +76,10 @@ export const BoardSquare: React.FC<BoardSquareProps> = ({
             )}
 
             {piece && (
-                <span className="relative flex h-full w-full items-center justify-center">
+                <span className={`
+                    relative flex h-full w-full items-center justify-center
+                    ${isDragSource ? 'opacity-30' : ''}
+                `}>
                     <ChessPiece type={piece.type} color={piece.color}/>
                 </span>
             )}
@@ -79,6 +91,10 @@ export const BoardSquare: React.FC<BoardSquareProps> = ({
                     ? 'inset-0 border-[5px] border-black/20'
                     : 'h-[30%] w-[30%] bg-black/20'}
                 `}/>
+            )}
+
+            {isDragOver && (
+                <span className="pointer-events-none absolute inset-0 border-4 border-white/70"/>
             )}
 
             {showFileLabel && (
