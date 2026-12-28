@@ -21,16 +21,25 @@ export const CapturedPieces: React.FC<CapturedPiecesProps> = ({
         .filter((group) => group.length > 0);
 
     return (
-        <div className="flex h-4 min-w-0 items-center gap-1 overflow-hidden">
+        <div className="flex h-6 min-w-0 items-center gap-1 overflow-hidden">
             {groups.map((group) => (
-                <span key={group[0].type} className="flex shrink-0">
+                <span
+                    key={group[0].type}
+                    // Làm mềm nét để đỡ răng cưa; quân đen chỉ tối hơn quân trắng.
+                    className={`flex shrink-0 ${
+                        group[0].color === 'WHITE'
+                            ? '[filter:contrast(.45)_brightness(1.45)]'
+                            : '[filter:contrast(.45)_brightness(1.45)_brightness(.45)]'
+                    }`}
+                >
                     {group.map((piece, index) => (
                         <span
                             key={index}
                             title={piece.type}
-                            className="-ml-2 flex h-4 w-4 first:ml-0"
+                            className="-ml-[13px] flex h-6 w-6 items-center justify-center first:ml-0"
                         >
-                            <ChessPiece type={piece.type} color={piece.color}/>
+                            {/* Cả hai bên dùng hình quân trắng để cùng một kiểu nét. */}
+                            <ChessPiece type={piece.type} color="WHITE"/>
                         </span>
                     ))}
                 </span>
