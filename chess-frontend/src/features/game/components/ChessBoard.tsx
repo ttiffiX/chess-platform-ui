@@ -6,7 +6,8 @@ import type {
     PieceType, PromotionPieceType,
 } from '../types/game';
 
-import {ChessPiece} from './ChessPiece';
+import {BoardSquare} from './BoardSquare';
+import {PromotionDialog} from './PromotionDialog';
 
 interface ChessBoardProps {
     game: GameViewState;
@@ -32,15 +33,18 @@ interface PendingPromotion {
     color: PieceColor;
 }
 
-const promotionOptions: {
-    type: PromotionPieceType;
-    label: string;
-}[] = [
-    {type: 'QUEEN', label: 'Queen'},
-    {type: 'ROOK', label: 'Rook'},
-    {type: 'BISHOP', label: 'Bishop'},
-    {type: 'KNIGHT', label: 'Knight'},
-];
+const getKingAura = (
+    winner: PieceColor | null,
+    kingColor: PieceColor,
+): string => {
+    if (winner === null) {
+        return 'shadow-[inset_0_0_0_4px_#fcd34d]';
+    }
+
+    return winner === kingColor
+        ? 'shadow-[inset_0_0_0_4px_#34d399]'
+        : 'shadow-[inset_0_0_0_4px_#ef4444]';
+};
 
 export const ChessBoard: React.FC<ChessBoardProps> = ({
                                                           game,
@@ -208,256 +212,53 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     };
 
     return (
-        <div className="relative w-full min-w-0">
-
-            {/* Chess board container */}
+        <div className="relative aspect-square w-full">
             <div
                 className="
-                    mx-auto aspect-square w-full
-                    max-w-[min(820px,calc(100dvh_-_150px))]
+                    grid h-full w-full grid-cols-8 grid-rows-8
+                    overflow-hidden rounded-md shadow-2xl shadow-black/40
                 "
+                role="group"
+                aria-label="Chess board"
             >
-                <div
-                    className="
-                        grid h-full w-full
-                        grid-cols-8 grid-rows-8
-                        overflow-hidden rounded-lg
-                        border border-slate-700
-                        shadow-2xl shadow-black/30
-                    "
-                    role="group"
-                    aria-label="Chess board"
-                >
-                    {squares.map((square, index) => {
-                        const row = Math.floor(index / 8);
-                        const column = index % 8;
+                {squares.map((square, index) => {
+                    const row = Math.floor(index / 8);
+                    const column = index % 8;
+                    const piece = game.board[square];
 
-                        const piece = game.board[square];
-
-                        const isLightSquare =
-                            (row + column) % 2 === 0;
-
-                        const isSelected =
-                            selectedSquare === square;
-
-                        const isLegalDestination =
-                            legalDestinations.includes(square);
-
-                        const isCaptureTarget =
-                            isLegalDestination && piece !== undefined;
-
-                        const isLastMoveSquare =
-                            lastMove?.from === square ||
-                            lastMove?.to === square;
-
-                        const isCheckedKing =
-                            checkedKingSquare === square;
-
-                        const isKing =
-                            piece?.type === 'KING';
-
-                        const kingAuraClass =
-                            isKing && isGameOver
-                                ? game.gameResult.winner === null
-                                    ? `
-                                        ring-4 ring-inset ring-amber-300
-                                        shadow-[inset_0_0_24px_rgba(251,191,36,0.65)]
-                                    `
-                                    : game.gameResult.winner === piece.color
-                                        ? `
-                                            ring-4 ring-inset ring-emerald-400
-                                            shadow-[inset_0_0_24px_rgba(52,211,153,0.75)]
-                                        `
-                                        : `
-                                            ring-4 ring-inset ring-red-500
-                                            shadow-[inset_0_0_24px_rgba(239,68,68,0.75)]
-                                        `
-                                : '';
-
-                        const showFileLabel = row === 7;
-                        const showRankLabel = column === 0;
-
-                        return (
-                            <button
-                                key={square}
-                                type="button"
-                                disabled={!canInteract}
-                                onClick={() => handleSquareClick(square)}
-                                aria-label={`${square}${
-                                    piece
-                                        ? ` ${piece.color} ${piece.type}`
-                                        : ' empty'
-                                }`}
-                                aria-pressed={isSelected}
-                                className={`
-                                    relative flex min-h-0 min-w-0
-                                    items-center justify-center
-                                    transition-colors
-                                    disabled:cursor-default
-                                    ${
-                                    isLightSquare
-                                        ? 'bg-[#EEEED2]'
-                                        : 'bg-[#769656]'
-                                }
-                                    ${
-                                    isSelected
-                                        ? 'z-10 ring-4 ring-inset ring-amber-400'
-                                        : ''
-                                }
-                                    ${
-                                    isCheckedKing
-                                        ? 'z-10 ring-4 ring-inset ring-red-500'
-                                        : ''
-                                }
-                                    ${kingAuraClass}
-                                `}
-                            >
-                                {isLastMoveSquare && (
-                                    <span className="
-                                        pointer-events-none absolute inset-0
-                                        bg-yellow-300/25
-                                    "/>
-                                )}
-
-                                {isLegalDestination && !isCaptureTarget && (
-                                    <span className="
-                                        pointer-events-none absolute
-                                        h-[22%] w-[22%] rounded-full
-                                        bg-slate-900/25
-                                    "/>
-                                )}
-
-                                {isCaptureTarget && (
-                                    <span className="
-                                        pointer-events-none absolute inset-[6%]
-                                        rounded-full border-[4px]
-                                        border-slate-900/25
-                                    "/>
-                                )}
-
-                                {isCheckedKing && (
-                                    <span className="
-                                        pointer-events-none absolute inset-0
-                                        bg-red-500/35
-                                    "/>
-                                )}
-
-                                {piece && (
-                                    <ChessPiece
-                                        type={piece.type}
-                                        color={piece.color}
-                                    />
-                                )}
-
-                                {showFileLabel && (
-                                    <span
-                                        className={`
-                                            pointer-events-none absolute
-                                            bottom-0.5 right-1
-                                            text-[clamp(0.5rem,1.5vw,0.75rem)]
-                                            font-bold
-                                            ${
-                                            isLightSquare
-                                                ? 'text-[#769656]'
-                                                : 'text-[#EEEED2]'
-                                        }
-                                        `}
-                                    >
-                                        {square[0]}
-                                    </span>
-                                )}
-
-                                {showRankLabel && (
-                                    <span
-                                        className={`
-                                            pointer-events-none absolute
-                                            left-1 top-0.5
-                                            text-[clamp(0.5rem,1.5vw,0.75rem)]
-                                            font-bold
-                                            ${
-                                            isLightSquare
-                                                ? 'text-[#769656]'
-                                                : 'text-[#EEEED2]'
-                                        }
-                                        `}
-                                    >
-                                        {square[1]}
-                                    </span>
-                                )}
-                            </button>
-                        );
-                    })}
-                </div>
+                    return (
+                        <BoardSquare
+                            key={square}
+                            square={square}
+                            piece={piece}
+                            isLight={(row + column) % 2 === 0}
+                            isSelected={selectedSquare === square}
+                            isLegalDestination={legalDestinations.includes(square)}
+                            isLastMove={
+                                lastMove?.from === square ||
+                                lastMove?.to === square
+                            }
+                            isCheckedKing={checkedKingSquare === square}
+                            auraClass={
+                                piece?.type === 'KING' && isGameOver
+                                    ? getKingAura(game.gameResult.winner, piece.color)
+                                    : ''
+                            }
+                            showFileLabel={row === 7}
+                            showRankLabel={column === 0}
+                            disabled={!canInteract}
+                            onClick={handleSquareClick}
+                        />
+                    );
+                })}
             </div>
 
-            {/* Promotion chooser */}
             {pendingPromotion && (
-                <div
-                    className="
-                        absolute inset-0 z-30
-                        flex items-center justify-center
-                        rounded-lg bg-slate-950/75 p-3
-                        backdrop-blur-sm
-                    "
-                >
-                    <div className="
-                        w-full max-w-xs rounded-2xl
-                        border border-slate-700
-                        bg-slate-900 p-4
-                        shadow-2xl
-                    ">
-                        <h3 className="text-center text-base font-bold text-white">
-                            Choose promotion
-                        </h3>
-
-                        <p className="mt-1 text-center text-xs text-slate-400">
-                            Select the piece for your pawn.
-                        </p>
-
-                        <div className="mt-4 grid grid-cols-4 gap-2">
-                            {promotionOptions.map((option) => (
-                                <button
-                                    key={option.type}
-                                    type="button"
-                                    onClick={() => handlePromotion(option.type)}
-                                    className="
-                                        flex min-w-0 flex-col
-                                        items-center gap-1
-                                        rounded-xl border border-slate-700
-                                        bg-slate-950 p-2
-                                        transition
-                                        hover:border-emerald-400
-                                        hover:bg-slate-800
-                                    "
-                                >
-                                    <span className="flex h-11 w-11 items-center justify-center">
-                                        <ChessPiece
-                                            type={option.type}
-                                            color={pendingPromotion.color}
-                                        />
-                                    </span>
-
-                                    <span className="text-[10px] font-medium text-slate-300">
-                                        {option.label}
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={() => setPendingPromotion(null)}
-                            className="
-                                mt-3 w-full rounded-lg
-                                px-3 py-2 text-xs font-medium
-                                text-slate-400 transition
-                                hover:bg-slate-800 hover:text-white
-                            "
-                        >
-                            Cancel
-                        </button>
-                    </div>
-                </div>
+                <PromotionDialog
+                    color={pendingPromotion.color}
+                    onSelect={handlePromotion}
+                    onCancel={() => setPendingPromotion(null)}
+                />
             )}
         </div>
     );
