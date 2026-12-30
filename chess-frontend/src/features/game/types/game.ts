@@ -139,6 +139,16 @@ export type GameSocketMessage =
     | GameEventResponse;
 
 /**
+ * Gửi trên cùng topic của ván khi người đã đi rời đi hoặc quay lại.
+ * forfeitInMs là null khi họ đã quay lại.
+ */
+export interface GamePresenceResponse {
+    gameId: string;
+    color: PieceColor;
+    forfeitInMs: number | null;
+}
+
+/**
  * Frontend view model.
  *
  * This is not a backend DTO.

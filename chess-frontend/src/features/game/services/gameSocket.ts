@@ -14,6 +14,7 @@ import {
 } from '../../../utils/websocket';
 
 import type {
+    GamePresenceResponse,
     GameResult,
     GameSocketMessage,
     PieceType,
@@ -29,6 +30,7 @@ export type GameAction =
 interface GameSocketHandlers {
     onConnected: () => void;
     onGameMessage: (message: GameSocketMessage) => void;
+    onPresence: (presence: GamePresenceResponse) => void;
     onApplicationError: (
         error: WebSocketApplicationError,
     ) => void;
@@ -174,6 +176,33 @@ const isGameEventResponse = (
     );
 };
 
+/** Trả về null nếu message không phải GamePresenceResponse của ván này. */
+const parsePresenceMessage = (
+    message: IMessage,
+    expectedGameId: string,
+): GamePresenceResponse | null => {
+    try {
+        const data: unknown = JSON.parse(message.body);
+
+        if (
+            !isRecord(data) ||
+            data.gameId !== expectedGameId ||
+            (data.color !== 'WHITE' && data.color !== 'BLACK') ||
+            (data.forfeitInMs != null && typeof data.forfeitInMs !== 'number')
+        ) {
+            return null;
+        }
+
+        return {
+            gameId: expectedGameId,
+            color: data.color,
+            forfeitInMs: data.forfeitInMs ?? null,
+        };
+    } catch {
+        return null;
+    }
+};
+
 /**
  * Parse either GameUpdateResponse or GameEventResponse.
  *
@@ -258,6 +287,13 @@ export const createGameSocket = ({
         onConnect: () => {
             // Subscribe to game updates and events.
             client.subscribe(`/topic/game/${gameId}`, (message) => {
+                const presence = parsePresenceMessage(message, gameId);
+
+                if (presence) {
+                    handlers.onPresence(presence);
+                    return;
+                }
+
                 const gameMessage = parseGameSocketMessage(
                     message,
                     gameId,

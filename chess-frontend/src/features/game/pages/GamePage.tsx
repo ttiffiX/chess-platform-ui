@@ -6,6 +6,7 @@ import {getAvatarUrl} from '../../../utils/user';
 import {useAuth} from '../../auth/hooks/useAuth';
 
 import {ChessBoard} from '../components/ChessBoard';
+import {ForfeitCountdown} from '../components/ForfeitCountdown';
 import {GameClock} from '../components/GameClock';
 import {GameLayout} from '../components/GameLayout';
 import {GamePlayerCard} from '../components/GamePlayerCard';
@@ -40,6 +41,7 @@ export const GamePage: React.FC = () => {
         declineDraw,
         resign,
         handleClockExpired,
+        forfeitDeadlines,
     } = useLiveGame(gameId, accessToken);
 
     const latestMoveIndex = Math.max(0, (game?.historyItems.length ?? 0) - 1);
@@ -87,9 +89,16 @@ export const GamePage: React.FC = () => {
             ? color === 'WHITE' ? 'White' : 'Black'
             : isMe ? user?.name || 'You' : 'Opponent';
 
+        const forfeitDeadline = forfeitDeadlines[color];
+
         return (
             <GamePlayerCard
                 name={name}
+                notice={
+                    !isMe && isGameInProgress && forfeitDeadline !== undefined
+                        ? <ForfeitCountdown deadline={forfeitDeadline}/>
+                        : null
+                }
                 avatarUrl={isMe ? getAvatarUrl(user) : null}
                 capturedPieces={getPiecesCapturedBy(
                     color,

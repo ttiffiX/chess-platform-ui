@@ -9,6 +9,7 @@ import type {Client} from '@stomp/stompjs';
 
 import type {
     GameSocketMessage,
+    PieceColor,
     PieceType,
 } from '../types/game';
 
@@ -40,7 +41,11 @@ export type GameSocketError =
     message: string;
 };
 
+/** Mốc (theo performance.now()) người vắng mặt bị xử thua, theo từng màu. */
+export type ForfeitDeadlines = Partial<Record<PieceColor, number>>;
+
 interface UseGameSocketResult {
+    forfeitDeadlines: ForfeitDeadlines;
     isConnected: boolean;
     error: GameSocketError | null;
 
@@ -74,6 +79,11 @@ export const useGameSocket = ({
             isConnected: false,
             error: null,
         });
+
+    const [presence, setPresence] = useState<{
+        gameId: string | null;
+        deadlines: ForfeitDeadlines;
+    }>({gameId: null, deadlines: {}});
 
     const clientRef = useRef<Client | null>(null);
     const onGameMessageRef = useRef(onGameMessage);
@@ -132,11 +142,30 @@ export const useGameSocket = ({
                 onConnected: () => {
                     if (!active) return;
 
+                    // Có thể đã lỡ tin "quay lại" trong lúc mất kết nối.
+                    setPresence({gameId, deadlines: {}});
+
                     setSocketState({
                         gameId,
                         isConnected: true,
                         error: null,
                     });
+                },
+
+                onPresence: ({color, forfeitInMs}) => {
+                    if (!active) return;
+
+                    const deadline = forfeitInMs === null
+                        ? undefined
+                        : performance.now() + forfeitInMs;
+
+                    setPresence((current) => ({
+                        gameId,
+                        deadlines: {
+                            ...(current.gameId === gameId ? current.deadlines : {}),
+                            [color]: deadline,
+                        },
+                    }));
                 },
 
                 onGameMessage: (message) => {
@@ -311,6 +340,10 @@ export const useGameSocket = ({
         socketState.gameId === gameId;
 
     return {
+        forfeitDeadlines:
+            isCurrentGame && presence.gameId === gameId
+                ? presence.deadlines
+                : {},
         isConnected: isCurrentGame && socketState.isConnected,
         error: isCurrentGame ? socketState.error : null,
         sendMove,
