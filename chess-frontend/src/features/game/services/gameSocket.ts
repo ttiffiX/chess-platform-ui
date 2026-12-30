@@ -55,6 +55,8 @@ const GAME_STATUSES = [
     'DRAW_BY_AGREEMENT',
     'RESIGNED',
     'TIMED_OUT',
+    'ABANDONED',
+    'ABORTED',
 ];
 
 const isGameResult = (value: unknown): value is GameResult => {

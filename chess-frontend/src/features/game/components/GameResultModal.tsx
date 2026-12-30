@@ -18,7 +18,12 @@ export const GameResultModal: React.FC<GameResultModalProps> = ({
     const {winner, status} = result;
     const didPlayerWin = playerColor !== null && winner === playerColor;
 
-    const heading = winner === null
+    // Ván bị hủy cũng không có người thắng nhưng không phải hòa.
+    const isAborted = status === 'ABORTED';
+
+    const heading = isAborted
+        ? 'Game aborted'
+        : winner === null
         ? 'Draw'
         : didPlayerWin
             ? 'You won!'
@@ -36,7 +41,7 @@ export const GameResultModal: React.FC<GameResultModalProps> = ({
             >
                 <div className={`px-6 py-5 ${didPlayerWin ? 'bg-emerald-600' : 'bg-slate-800'}`}>
                     <p className="text-3xl" aria-hidden="true">
-                        {winner === null ? '½' : didPlayerWin ? '🏆' : '♟'}
+                        {isAborted ? '✕' : winner === null ? '½' : didPlayerWin ? '🏆' : '♟'}
                     </p>
 
                     <h2 id="game-result-title" className="mt-1 text-2xl font-bold text-white">

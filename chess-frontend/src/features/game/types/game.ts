@@ -9,7 +9,9 @@ export type GameStatus =
     | 'DRAW_THREEFOLD_REPETITION'
     | 'DRAW_BY_AGREEMENT'
     | 'RESIGNED'
-    | 'TIMED_OUT';
+    | 'TIMED_OUT'
+    | 'ABANDONED'
+    | 'ABORTED';
 
 export type PieceType =
     | 'KING'

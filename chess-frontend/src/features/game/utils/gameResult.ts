@@ -26,6 +26,12 @@ export const getGameResultDescription = (status: GameStatus): string => {
         case 'TIMED_OUT':
             return 'A player ran out of time.';
 
+        case 'ABANDONED':
+            return 'A player left the game.';
+
+        case 'ABORTED':
+            return 'A player left before making a move. The game will not be saved.';
+
         default:
             return 'The game has ended.';
     }
@@ -43,4 +49,6 @@ export const GAME_STATUS_LABELS: Record<GameStatus, string> = {
 
     RESIGNED: 'Resignation',
     TIMED_OUT: 'Time out',
+    ABANDONED: 'Abandoned',
+    ABORTED: 'Aborted',
 };
